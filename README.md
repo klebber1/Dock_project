@@ -238,8 +238,8 @@ Como essa leitura acontece a cada volta do loop, girar o potenciômetro **durant
 
 ## Próximos passos
 
-- [ ] Revisar o `Proposta_Tecnica_Doca_NR12` e confirmar a via de implementação (microcontrolador ou CLP) para o sistema de produção.
-- [ ] Providenciar os componentes reais: semáforo de LED, portão de lona industrial enrolável + motor, botão externo tipo emergência, sirene, painel elétrico.
-- [ ] Remapear a lógica já validada no protótipo (máquina de fases, interbloqueio, tempo de aviso) para o controlador de produção escolhido.
-- [ ] Ter a instalação final revisada por um profissional habilitado em segurança do trabalho, para conformidade formal com a NR-12.
+- [ ] Revisar o `Proposta_Tecnica_Doca_NR12` e confirmar a via de implementação (microcontrolador ou CLP) para o sistema de produção..
+- [ ] Providenciar os componentes reais: semáforo de LED, portão de lona industrial enrolável + motor, botão externo tipo emergência, sirene, painel elétrico..
+- [ ] Remapear a lógica já validada no protótipo (máquina de fases, interbloqueio, tempo de aviso) para o controlador de produção escolhido..
+- [ ] Ter a instalação final revisada por um profissional habilitado em segurança do trabalho, para conformidade formal com a NR-12..
 
