@@ -10,7 +10,7 @@ A instalação real será feita com **CLP**, com botão de emergência e relé d
 
 Comecei o projeto em escala reduzida de propósito. Na maquete, dois LEDs representam o semáforo, um servo motor representa o portão e um alto-falante pequeno representa a sirene. Com esse hardware barato eu testo toda a lógica (aviso antes do movimento, intertravamentos, paradas de segurança) antes de mexer com motor, contatores e tensões reais.
 
-A justificativa técnica e de segurança da instalação real, com a fundamentação na NR-12 e a comparação que me levou a escolher o CLP, está em [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). Esse documento ainda precisa ser revisado. Os pontos estão em [Próximos passos](#próximos-passos).
+A justificativa técnica e de segurança da instalação real, com a fundamentação na NR-12 e a comparação que me levou a escolher o CLP, está em [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). Revisei esse documento em dezembro de 2026 (Revisão 1) com as decisões desta versão: CLP na instalação real, botão do motorista de pulso, parada de emergência, corta-luz, fins de curso e numeração vigente da NR-12.
 
 ## Revisão de segurança desta versão
 
@@ -127,7 +127,7 @@ Já montei a maquete com o botão cogumelo de pulso, a parada de emergência, a 
 ## Próximos passos
 
 - [x] Montar na maquete o botão cogumelo de pulso, a parada de emergência, a cortina de luz e os dois fins de curso, e testar as funções de segurança (teste aprovado).
-- [ ] Revisar a `Proposta_Tecnica_Doca_NR12`: trocar o "botão de emergência" do motorista por botão de comando de pulso, incluir a parada de emergência, o corta-luz e os fins de curso, e atualizar a numeração dos itens da NR-12 (o texto atual usa 12.56–12.58 e 12.122–12.124; na redação da Portaria SEPRT nº 916/2019, os assuntos estão nas seções 12.6 e 12.12).
+- [x] Revisar a `Proposta_Tecnica_Doca_NR12`: botão do motorista como comando de pulso, parada de emergência, corta-luz, fins de curso, CLP com relé de segurança de emergência e numeração da NR-12 conforme a Portaria SEPRT nº 916/2019.
 - [ ] Passar a lógica validada na maquete para o CLP e definir o motor do portão e o circuito de força (contatores intertravados para subir e descer, proteção do motor, relé de segurança de emergência).
 - [ ] Submeter a instalação final à avaliação de profissional legalmente habilitado em segurança do trabalho.
 
@@ -143,7 +143,7 @@ The real installation will use a **PLC**, with an emergency stop button and an e
 
 I deliberately started at small scale. In the model, two LEDs stand in for the traffic light, a servo for the gate and a small speaker for the siren. With cheap hardware I test the whole logic (warning before movement, interlocks, safety stops) before working with a real motor, contactors and mains voltage.
 
-The technical and safety justification for the real installation, including the NR-12 (Brazilian machinery safety regulation) basis and the comparison that led me to choose the PLC, is in [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). That document still needs the revision listed under [Next steps](#next-steps).
+The technical and safety justification for the real installation, including the NR-12 (Brazilian machinery safety regulation) basis and the comparison that led me to choose the PLC, is in [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). I revised that document in December 2026 (Revision 1) with the decisions of this version: PLC for the real installation, momentary driver button, emergency stop, light curtain, limit switches and current NR-12 numbering.
 
 ## Safety review in this version
 
@@ -202,6 +202,6 @@ I chose this wiring so that faults fail to the safe side. A broken wire on the e
 ## Next steps
 
 - [x] Build the model with the momentary mushroom button, the emergency stop, the light curtain and both limit switches, and test the safety functions (test passed).
-- [ ] Revise `Proposta_Tecnica_Doca_NR12`: replace the driver's "emergency button" with a momentary command button, add the emergency stop, light curtain and limit switches, and update the NR-12 item numbers (the current text cites 12.56–12.58 and 12.122–12.124; under Portaria SEPRT nº 916/2019 these topics are in sections 12.6 and 12.12).
+- [x] Revise `Proposta_Tecnica_Doca_NR12`: momentary driver button, emergency stop, light curtain, limit switches, PLC with emergency safety relay and NR-12 numbering per Portaria SEPRT nº 916/2019.
 - [ ] Port the logic validated on the model to the PLC and define the gate motor and the power circuit (interlocked up/down contactors, motor protection, emergency safety relay).
 - [ ] Have the final installation assessed by a legally qualified occupational safety professional.
