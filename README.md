@@ -4,13 +4,13 @@
 
 Eu, Kleber, desenvolvo este projeto para uma doca de carga de caminhões. O sistema tem um semáforo (vermelho e verde), um portão de lona industrial enrolável, uma sirene de aviso, um botão de comando externo para o motorista, uma parada de emergência, um sensor corta-luz junto ao portão e fins de curso que informam a posição do portão.
 
-Neste repositório eu mantenho a maquete com Arduino Uno, que uso para validar a lógica de operação, e a base técnica da instalação industrial real.
+A instalação real será feita com **CLP**, com botão de emergência e relé de segurança de emergência no circuito de comando. O código em C++ com Arduino Uno deste repositório é **somente para a maquete de demonstração**: com ele eu mostro e valido a lógica de operação que depois vou implementar no CLP.
 
 ## Do protótipo à produção
 
 Comecei o projeto em escala reduzida de propósito. Na maquete, dois LEDs representam o semáforo, um servo motor representa o portão e um alto-falante pequeno representa a sirene. Com esse hardware barato eu testo toda a lógica (aviso antes do movimento, intertravamentos, paradas de segurança) antes de mexer com motor, contatores e tensões reais.
 
-A justificativa técnica e de segurança da instalação real, com a fundamentação na NR-12 e a comparação entre microcontrolador e CLP, está em [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). Esse documento ainda precisa ser revisado. Os pontos estão em [Próximos passos](#próximos-passos).
+A justificativa técnica e de segurança da instalação real, com a fundamentação na NR-12 e a comparação que me levou a escolher o CLP, está em [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). Esse documento ainda precisa ser revisado. Os pontos estão em [Próximos passos](#próximos-passos).
 
 ## Revisão de segurança desta versão
 
@@ -120,7 +120,7 @@ O código compila para o Arduino Uno (cerca de 5,8 kB de programa e 294 bytes de
 
 ## Limitações da maquete
 
-- **Na instalação real, a emergência e o corta-luz não podem depender só de software.** Eles precisam cortar a alimentação do motor por hardware, por meio de uma interface de segurança (relé de segurança) com a categoria definida na apreciação de riscos (NR-12, 12.5.2 "a").
+- **Na maquete, a emergência e o corta-luz são tratados pelo programa do Arduino, apenas para demonstração.** No sistema real com CLP, a emergência terá circuito de segurança próprio, com relé de segurança de emergência que corta a alimentação do motor independentemente do programa, com a categoria definida na apreciação de riscos (NR-12, 12.5.2 "a").
 - O servo de modelismo não informa a posição em que está. Se a placa ligar com o portão no meio do curso, o primeiro movimento leva o servo direto para a ponta na velocidade própria dele. No portão real, com motor e fins de curso, essa limitação não existe.
 - Depois de uma parada no meio do curso, o servo volta ao último ângulo que recebeu. Se alguém mover o portão da maquete com a mão, ele volta para esse ângulo no próximo movimento.
 
@@ -128,7 +128,7 @@ O código compila para o Arduino Uno (cerca de 5,8 kB de programa e 294 bytes de
 
 - [ ] Montar na maquete a parada de emergência, o corta-luz e os dois fins de curso, e testar o código no hardware.
 - [ ] Revisar a `Proposta_Tecnica_Doca_NR12`: trocar o "botão de emergência" do motorista por botão de comando de pulso, incluir a parada de emergência, o corta-luz e os fins de curso, e atualizar a numeração dos itens da NR-12 (o texto atual usa 12.56–12.58 e 12.122–12.124; na redação da Portaria SEPRT nº 916/2019, os assuntos estão nas seções 12.6 e 12.12).
-- [ ] Definir a via de produção (microcontrolador ou CLP), o motor do portão e o circuito de força (contatores intertravados para subir e descer, proteção do motor, relé de segurança).
+- [ ] Passar a lógica validada na maquete para o CLP e definir o motor do portão e o circuito de força (contatores intertravados para subir e descer, proteção do motor, relé de segurança de emergência).
 - [ ] Submeter a instalação final à avaliação de profissional legalmente habilitado em segurança do trabalho.
 
 ---
@@ -137,13 +137,13 @@ O código compila para o Arduino Uno (cerca de 5,8 kB de programa e 294 bytes de
 
 I, Kleber, am developing this project for a truck loading dock. The system has a traffic light (red and green), an industrial roll-up canvas gate, a warning siren, an external command button for the driver, an emergency stop, a light-curtain sensor at the gate and limit switches that report the gate's position.
 
-This repository holds the Arduino Uno scale model I use to validate the operating logic, and the technical basis for the real industrial installation.
+The real installation will use a **PLC**, with an emergency stop button and an emergency safety relay in the control circuit. The C++ Arduino Uno code in this repository is **only for the demonstration scale model**: I use it to show and validate the operating logic that I will later implement on the PLC.
 
 ## From prototype to production
 
 I deliberately started at small scale. In the model, two LEDs stand in for the traffic light, a servo for the gate and a small speaker for the siren. With cheap hardware I test the whole logic (warning before movement, interlocks, safety stops) before working with a real motor, contactors and mains voltage.
 
-The technical and safety justification for the real installation, including the NR-12 (Brazilian machinery safety regulation) basis and the microcontroller vs. PLC comparison, is in [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). That document still needs the revision listed under [Next steps](#next-steps).
+The technical and safety justification for the real installation, including the NR-12 (Brazilian machinery safety regulation) basis and the comparison that led me to choose the PLC, is in [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). That document still needs the revision listed under [Next steps](#next-steps).
 
 ## Safety review in this version
 
@@ -195,7 +195,7 @@ I chose this wiring so that faults fail to the safe side. A broken wire on the e
 
 ## Model limitations
 
-- **In the real installation, the emergency stop and the light curtain must not rely on software alone.** They must cut the motor power in hardware through a safety interface (safety relay) of the category defined by the risk assessment (NR-12, 12.5.2 "a").
+- **In the model, the emergency stop and the light curtain are handled by the Arduino program, for demonstration only.** In the real PLC system, the emergency stop will have its own safety circuit, with an emergency safety relay that cuts the motor power independently of the program, in the category defined by the risk assessment (NR-12, 12.5.2 "a").
 - A hobby servo does not report its position. If the board powers up with the gate mid-travel, the first movement sends the servo straight to the end at its own speed. A real motor with limit switches does not have this limitation.
 - The code compiles for the Arduino Uno (about 5.8 kB of flash and 294 bytes of RAM). I still need to test it on the assembled model.
 
@@ -203,5 +203,5 @@ I chose this wiring so that faults fail to the safe side. A broken wire on the e
 
 - [ ] Mount the emergency stop, the light curtain and both limit switches on the model, and test the code on the hardware.
 - [ ] Revise `Proposta_Tecnica_Doca_NR12`: replace the driver's "emergency button" with a momentary command button, add the emergency stop, light curtain and limit switches, and update the NR-12 item numbers (the current text cites 12.56–12.58 and 12.122–12.124; under Portaria SEPRT nº 916/2019 these topics are in sections 12.6 and 12.12).
-- [ ] Choose the production path (microcontroller or PLC), the gate motor and the power circuit (interlocked up/down contactors, motor protection, safety relay).
+- [ ] Port the logic validated on the model to the PLC and define the gate motor and the power circuit (interlocked up/down contactors, motor protection, emergency safety relay).
 - [ ] Have the final installation assessed by a legally qualified occupational safety professional.
