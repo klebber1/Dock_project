@@ -116,7 +116,7 @@ Escolhi essas ligações para que defeitos levem ao lado seguro:
 3. Seleciono a placa **Arduino Uno** e a porta serial e faço o upload.
 4. Testo, nesta ordem, com o portão da maquete aberto: fechar com o botão A, abrir com o botão A, fechar com o botão B, interromper o corta-luz no meio do curso, acionar a emergência no meio do curso e rearmar.
 
-Já montei a maquete com o botão cogumelo de pulso, a parada de emergência, a cortina de luz e os dois fins de curso, testei todas essas funções de segurança e o teste foi aprovado. O código compila para o Arduino Uno (cerca de 5,8 kB de programa e 294 bytes de RAM). Se a pinagem da sua montagem for diferente, basta ajustar as constantes de pinos no início do código.
+Já montei a maquete com o botão cogumelo de pulso, a parada de emergência, a cortina de luz e os dois fins de curso, testei todas essas funções de segurança com este código e esta pinagem, e o teste foi aprovado. O código ocupa cerca de 5,8 kB de programa e 294 bytes de RAM no Arduino Uno.
 
 ## Limitações da maquete
 
@@ -197,7 +197,7 @@ I chose this wiring so that faults fail to the safe side. A broken wire on the e
 
 - **In the model, the emergency stop and the light curtain are handled by the Arduino program, for demonstration only.** In the real PLC system, the emergency stop will have its own safety circuit, with an emergency safety relay that cuts the motor power independently of the program, in the category defined by the risk assessment (NR-12, 12.5.2 "a").
 - A hobby servo does not report its position. If the board powers up with the gate mid-travel, the first movement sends the servo straight to the end at its own speed. A real motor with limit switches does not have this limitation.
-- I have already built the model with the momentary mushroom button, the emergency stop, the light curtain and both limit switches, tested all these safety functions, and the test passed. The code compiles for the Arduino Uno (about 5.8 kB of flash and 294 bytes of RAM). If your wiring uses different pins, adjust the pin constants at the top of the code.
+- I have already built the model with the momentary mushroom button, the emergency stop, the light curtain and both limit switches, tested all these safety functions with this code and this pinout, and the test passed. The code uses about 5.8 kB of flash and 294 bytes of RAM on the Arduino Uno.
 
 ## Next steps
 
