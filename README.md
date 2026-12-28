@@ -116,7 +116,7 @@ Escolhi essas ligações para que defeitos levem ao lado seguro:
 3. Seleciono a placa **Arduino Uno** e a porta serial e faço o upload.
 4. Testo, nesta ordem, com o portão da maquete aberto: fechar com o botão A, abrir com o botão A, fechar com o botão B, interromper o corta-luz no meio do curso, acionar a emergência no meio do curso e rearmar.
 
-O código compila para o Arduino Uno (cerca de 5,8 kB de programa e 294 bytes de RAM). Ainda preciso testar na maquete montada.
+Já montei a maquete com o botão cogumelo de pulso, a parada de emergência, a cortina de luz e os dois fins de curso, testei todas essas funções de segurança e o teste foi aprovado. O código compila para o Arduino Uno (cerca de 5,8 kB de programa e 294 bytes de RAM). Se a pinagem da sua montagem for diferente, basta ajustar as constantes de pinos no início do código.
 
 ## Limitações da maquete
 
@@ -126,7 +126,7 @@ O código compila para o Arduino Uno (cerca de 5,8 kB de programa e 294 bytes de
 
 ## Próximos passos
 
-- [ ] Montar na maquete a parada de emergência, o corta-luz e os dois fins de curso, e testar o código no hardware.
+- [x] Montar na maquete o botão cogumelo de pulso, a parada de emergência, a cortina de luz e os dois fins de curso, e testar as funções de segurança (teste aprovado).
 - [ ] Revisar a `Proposta_Tecnica_Doca_NR12`: trocar o "botão de emergência" do motorista por botão de comando de pulso, incluir a parada de emergência, o corta-luz e os fins de curso, e atualizar a numeração dos itens da NR-12 (o texto atual usa 12.56–12.58 e 12.122–12.124; na redação da Portaria SEPRT nº 916/2019, os assuntos estão nas seções 12.6 e 12.12).
 - [ ] Passar a lógica validada na maquete para o CLP e definir o motor do portão e o circuito de força (contatores intertravados para subir e descer, proteção do motor, relé de segurança de emergência).
 - [ ] Submeter a instalação final à avaliação de profissional legalmente habilitado em segurança do trabalho.
@@ -197,11 +197,11 @@ I chose this wiring so that faults fail to the safe side. A broken wire on the e
 
 - **In the model, the emergency stop and the light curtain are handled by the Arduino program, for demonstration only.** In the real PLC system, the emergency stop will have its own safety circuit, with an emergency safety relay that cuts the motor power independently of the program, in the category defined by the risk assessment (NR-12, 12.5.2 "a").
 - A hobby servo does not report its position. If the board powers up with the gate mid-travel, the first movement sends the servo straight to the end at its own speed. A real motor with limit switches does not have this limitation.
-- The code compiles for the Arduino Uno (about 5.8 kB of flash and 294 bytes of RAM). I still need to test it on the assembled model.
+- I have already built the model with the momentary mushroom button, the emergency stop, the light curtain and both limit switches, tested all these safety functions, and the test passed. The code compiles for the Arduino Uno (about 5.8 kB of flash and 294 bytes of RAM). If your wiring uses different pins, adjust the pin constants at the top of the code.
 
 ## Next steps
 
-- [ ] Mount the emergency stop, the light curtain and both limit switches on the model, and test the code on the hardware.
+- [x] Build the model with the momentary mushroom button, the emergency stop, the light curtain and both limit switches, and test the safety functions (test passed).
 - [ ] Revise `Proposta_Tecnica_Doca_NR12`: replace the driver's "emergency button" with a momentary command button, add the emergency stop, light curtain and limit switches, and update the NR-12 item numbers (the current text cites 12.56–12.58 and 12.122–12.124; under Portaria SEPRT nº 916/2019 these topics are in sections 12.6 and 12.12).
 - [ ] Port the logic validated on the model to the PLC and define the gate motor and the power circuit (interlocked up/down contactors, motor protection, emergency safety relay).
 - [ ] Have the final installation assessed by a legally qualified occupational safety professional.
