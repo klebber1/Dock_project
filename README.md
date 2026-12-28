@@ -1,233 +1,207 @@
-# Truck Dock Safety & Control System
-
-This repository documents the development of a safety and signaling system for a truck loading dock: a status semaphore (red/green), an industrial gate, and a warning horn, controlled by an external trigger button. It contains both the small-scale Arduino prototype that validated the system's logic, and the technical basis for the real industrial installation that is now the project's goal.
-
-## Project direction: from prototype to production
-
-This project started as a small-scale Arduino Uno prototype — two LEDs standing in for the dock's status lights, a servo motor standing in for the gate, and a small speaker standing in for the warning horn. That scale-down was deliberate, not a shortcut: building and testing the full **operating logic** (the warning phase before movement, the non-blocking gradual movement, the interlock that blocks new commands until the gate is fully open or closed, the debounce handling) on cheap, disposable hardware let us validate the *behavior* of the system before committing to real actuators, real voltages, and a real gate.
-
-Every core rule the production system needs was proven here first:
-- A warning period must always precede movement, and the horn must keep sounding throughout the movement, not just at the start.
-- The system must never accept a new command while the gate is mid-travel — only once it has fully reached one of its end positions.
-- Gate movement must never block the rest of the system (hence the non-blocking, degree-by-degree servo movement instead of `delay()`-based motion).
-
-With that logic validated, the project now moves toward a **real industrial implementation**: an actual dock with a real LED semaphore, an industrial roll-up canvas gate, an emergency-type external button, and a siren — sized and wired for continuous industrial use rather than a desk prototype. The technical and safety justification for that installation, including the NR-12 (Brazilian workplace safety regulation) grounding and a full comparison between two implementation paths — a microcontroller-based system (the same ATmega328p logic proven here) and an industrial PLC — is documented separately in **`Proposta_Tecnica_Doca_NR12`** (PDF/DOCX). That document is the one to consult for the production-grade decision; this README documents the proof-of-concept that logic is based on.
-
-## Proof-of-concept prototype (Arduino Uno)
-
-The sections below describe the working small-scale prototype used to validate the system's logic.
-
-### Overview
-
-- **Light 7 (dock clear)**: starts ON by default.
-- **Light 8 (dock occupied)**: turned on when a truck is docking.
-- **Servo motor (gate)**: moves to 0° when the dock is clear (Light 7) and to 180° when the dock is occupied (Light 8).
-- **Button A**: general control — toggles the dock status back and forth (clear ↔ occupied).
-- **Button B**: one-way trigger — signals "dock occupied" only. If the dock is already occupied, pressing it again has no effect; only Button A can bring it back to "clear."
-- **Gate speed**: set in the code by the `tempo` variable (default: 15 ms per degree).
-- **Warning horn**: beeps intermittently for 3 seconds *before* the gate starts moving, and keeps beeping intermittently throughout the movement. It stops only once the gate fully reaches its destination.
-- **Safety interlock**: while the system is in the warning phase or the gate is moving, both buttons are ignored. A new command is only accepted once everything is fully stopped.
-
-In the real installation, Light 7 / Light 8 become the semaphore, the servo becomes the industrial gate motor, Button B becomes the external emergency-type button, and the horn becomes the siren — the mapping is direct, which is exactly why this prototype was useful.
-
-### Operation phases
-
-The system runs through three phases each time a valid button press is accepted:
-
-| Phase      | What happens                                                        |
-|------------|----------------------------------------------------------------------|
-| `PARADO`   | Idle — buttons are active, horn is off, gate is at 0° or 180°        |
-| `AVISANDO` | Warning phase — horn beeps intermittently for 3 seconds, gate hasn't moved yet |
-| `MOVENDO`  | Gate is moving to its target angle, horn keeps beeping intermittently |
-
-Once the gate reaches its target, the system returns to `PARADO` and the buttons are active again.
-
-### Hardware
-
-| Component            | Notes                                              |
-|------------------------|------------------------------------------------------|
-| Arduino Uno            | —                                                    |
-| 2x Status light (LED)  | + ~220Ω resistors                                    |
-| 2x Push button         | No external resistor needed (`INPUT_PULLUP`)         |
-| 1x Servo motor         | Represents the gate; needs external 5V power         |
-| 1x Passive speaker     | 100 Ω / 0.25 W, driven with `tone()` at 2 kHz        |
-
-### Wiring
-
-| Component              | Arduino Pin | Notes                                                        |
-|--------------------------|:-----------:|-----------------------------------------------------------------|
-| Light 7 (dock clear)     | 7           | Cathode → resistor → GND                                        |
-| Light 8 (dock occupied)  | 8           | Cathode → resistor → GND                                        |
-| Button A (toggle)        | 4           | One terminal to pin, other to GND                                |
-| Button B (occupied only) | 12          | One terminal to pin, other to GND                                |
-| Servo (signal)           | 3           | Signal wire (usually orange/yellow)                              |
-| Servo (power)            | External 5V | **External** 5V supply — GND tied to Arduino GND                 |
-| Speaker (passive)        | 10          | One terminal → pin 10 (ideally through a ~100Ω resistor), other → GND |
-
-> ⚠️ **Servo power:** servos can draw more current than the Arduino's 5V pin can safely supply. Power the servo from an **external** 5V source, with that source's GND tied to the Arduino's GND.
-
-### Gate speed
-
-The gate speed is set in the code by the `tempo` variable: the time, in milliseconds, the servo waits between each degree of movement.
-
-```cpp
-int tempo = 15;
-```
-
-- `tempo = 1` → fastest possible gate movement
-- `tempo = 100` → slowest possible gate movement
-
-### Warning horn behavior
-
-- `intervaloBeep` (default 300ms) controls how fast the horn beeps on/off — lower is faster, higher is more spaced out.
-- `tempoAviso` (default 3000ms) controls how long the warning phase lasts before the gate starts moving.
-- `frequenciaBuzina` (default 2000 Hz) sets the pitch of the tone. The speaker is passive, so it needs `tone()`/`noTone()`; a plain HIGH/LOW would not produce a continuous sound.
-- The horn beeps during both the warning phase and the movement phase, and turns off completely once the gate is idle.
-
-### Code structure
-
-- `iniciarTroca()`: starts a status change — enters the `AVISANDO` phase and starts the horn, without touching the LEDs or the gate yet.
-- `atualizarFaseOperacao()`: advances the phase machine (`AVISANDO` → `MOVENDO` → `PARADO`).
-- `ligarLed7()` / `ligarLed8()`: set the dock status lights and trigger the gate to move to the matching angle.
-- `iniciarMovimentoServo()`: sets the gate's target angle without blocking the program.
-- `moverServoGradualmente()`: moves the servo one degree at a time, non-blocking, respecting the `tempo` value.
-- `atualizarBuzina()`: handles the intermittent beep during the warning and movement phases.
-- 50ms software debounce applied independently to each button.
-
-### How to use
-
-1. Wire the circuit as described above.
-2. Open the `.ino` file in the Arduino IDE.
-3. Select **Arduino Uno** as the board and the correct serial port.
-4. Upload the code.
-5. Press a button — the horn will beep for 3 seconds, then the light and gate will switch, with the horn continuing to beep until the gate finishes moving.
-6. To change the gate speed, edit `tempo` in the code and upload again.
-
-### Notes
-
-- Not currently planned at the prototype scale: additional lights/states beyond the two dock statuses, a cycle counter with display, or a fully automatic toggling mode. These are separate from the production system's requirements, which are defined in the technical document referenced above.
-
-## Next steps
-
-- [ ] Review `Proposta_Tecnica_Doca_NR12` and confirm the implementation path (microcontroller vs. PLC) for the production system.
-- [ ] Source the real components: LED semaphore, industrial roll-up canvas gate + motor, emergency-type external button, siren, electrical panel.
-- [ ] Re-map the validated prototype logic (phase machine, interlock, warning timing) onto the chosen production controller.
-- [ ] Have the final installation reviewed by a qualified occupational safety professional for formal NR-12 compliance.
-
-
 # Sistema de Segurança e Controle de Doca de Caminhões
 
-Este repositório documenta o desenvolvimento de um sistema de sinalização e segurança para uma doca de carga de caminhões: um semáforo de status (vermelho/verde), um portão industrial e uma sirene de aviso, acionados por um botão externo. Ele contém tanto o protótipo em pequena escala feito com Arduino, que validou a lógica do sistema, quanto a base técnica para a instalação industrial real que agora é o objetivo do projeto.
+*English version below.*
 
-## Direção do projeto: do protótipo à produção
+Eu, Kleber, desenvolvo este projeto para uma doca de carga de caminhões. O sistema tem um semáforo (vermelho e verde), um portão de lona industrial enrolável, uma sirene de aviso, um botão de comando externo para o motorista, uma parada de emergência, um sensor corta-luz junto ao portão e fins de curso que informam a posição do portão.
 
-Este projeto começou como um protótipo em pequena escala com Arduino Uno — dois LEDs representando as luzes de status da doca, um servo motor representando o portão, e um pequeno alto-falante representando a sirene de aviso. Essa redução de escala foi proposital, não um atalho: construir e testar toda a **lógica de operação** (a fase de aviso antes do movimento, o movimento gradual e não-bloqueante, o interbloqueio que impede novos comandos até o portão estar completamente aberto ou fechado, o tratamento de debounce) em um hardware barato e descartável permitiu validar o *comportamento* do sistema antes de investir em atuadores reais, tensões reais e um portão de verdade.
+Neste repositório eu mantenho a maquete com Arduino Uno, que uso para validar a lógica de operação, e a base técnica da instalação industrial real.
 
-Toda regra essencial que o sistema de produção vai precisar já foi comprovada aqui primeiro:
-- Um período de aviso sempre precisa preceder o movimento, e a sirene deve continuar tocando durante todo o movimento, não só no início.
-- O sistema nunca deve aceitar um novo comando enquanto o portão está em trânsito — só quando ele tiver chegado completamente a uma das posições extremas.
-- O movimento do portão nunca pode travar o resto do sistema (por isso o movimento do servo grau a grau e não-bloqueante, em vez de movimento baseado em `delay()`).
+## Do protótipo à produção
 
-Com essa lógica validada, o projeto agora avança para uma **implementação industrial real**: uma doca de verdade, com um semáforo de LED real, um portão de lona industrial enrolável, um botão de acionamento externo do tipo emergência, e uma sirene — dimensionados e cabeados para uso industrial contínuo, e não para um protótipo de mesa. A justificativa técnica e de segurança para essa instalação, incluindo a fundamentação na NR-12 e uma comparação completa entre duas vias de implementação — um sistema baseado em microcontrolador (a mesma lógica do ATmega328p já comprovada aqui) e um CLP industrial — está documentada separadamente em **`Proposta_Tecnica_Doca_NR12`** (PDF/DOCX). É esse documento que deve ser consultado para a decisão de nível de produção; este README documenta a prova de conceito na qual essa lógica se baseia.
+Comecei o projeto em escala reduzida de propósito. Na maquete, dois LEDs representam o semáforo, um servo motor representa o portão e um alto-falante pequeno representa a sirene. Com esse hardware barato eu testo toda a lógica (aviso antes do movimento, intertravamentos, paradas de segurança) antes de mexer com motor, contatores e tensões reais.
 
-## Protótipo de prova de conceito (Arduino Uno)
+A justificativa técnica e de segurança da instalação real, com a fundamentação na NR-12 e a comparação entre microcontrolador e CLP, está em [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). Esse documento ainda precisa ser revisado. Os pontos estão em [Próximos passos](#próximos-passos).
 
-As seções abaixo descrevem o protótipo funcional em pequena escala usado para validar a lógica do sistema.
+## Revisão de segurança desta versão
 
-### Visão geral
+Revisei a maquete e corrigi os seguintes pontos:
 
-- **Luz 7 (doca livre)**: inicia ligada por padrão.
-- **Luz 8 (doca ocupada)**: acende quando um caminhão está atracando.
-- **Servo motor (portão)**: vai para 0° quando a doca está livre (Luz 7) e para 180° quando está ocupada (Luz 8).
-- **Botão A**: controle geral — alterna o status da doca nos dois sentidos (livre ↔ ocupada).
-- **Botão B**: acionamento de mão única — sinaliza apenas "doca ocupada". Se a doca já estiver ocupada, apertar de novo não faz nada; só o Botão A consegue voltar para "livre".
-- **Velocidade do portão**: definida no código pela variável `tempo` (padrão: 15 ms por grau).
-- **Buzina de aviso**: apita de forma intermitente por 3 segundos *antes* do portão começar a se mover, e continua apitando intermitentemente durante todo o movimento. Só para completamente quando o portão chega ao destino.
-- **Trava de segurança**: enquanto o sistema estiver na fase de aviso ou o portão estiver se movendo, os dois botões são ignorados. Um novo comando só é aceito quando tudo estiver completamente parado.
+| Problema que encontrei | O que fiz |
+|---|---|
+| O botão do motorista era descrito como "botão de emergência", mas servia para **iniciar** o fechamento. A NR-12, no item 12.6.1.1, diz que dispositivos de parada de emergência não devem ser usados como dispositivos de partida ou de acionamento. | O botão do motorista passou a ser um **botão cogumelo de pulso**, só de comando. Ele não pode ter a aparência de parada de emergência (cogumelo vermelho sobre fundo amarelo). |
+| Não havia parada de emergência. | Incluí uma parada de emergência com contato NF e trava. Ela prevalece sobre todos os comandos (NR-12, 12.6.3 "d") e exige rearme manual (NR-12, 12.6.8). O rearme não move o portão. |
+| Nada parava o portão no meio do curso. | Incluí um **sensor corta-luz** junto ao portão. Com o feixe interrompido, o portão para, tanto no fechamento quanto na abertura, e não volta a se mover sozinho. |
+| A posição do portão era presumida pelo programa, sem medir. | Incluí **dois fins de curso**, um para portão aberto (em cima) e outro para portão fechado (embaixo). Podem ser mecânicos ou magnéticos (reed switch). |
+| O verde acendia no início da abertura, com o portão ainda em movimento. | O verde só acende com o portão parado e o fim de curso de aberto confirmado. |
+| O debounce não filtrava o repique do botão ao ser solto. | Troquei por um debounce que só aceita a leitura depois de 50 ms estável. |
+| O alto-falante podia ser ligado sem resistor (cerca de 50 mA, acima dos 40 mA máximos do pino). | O resistor de 100 Ω em série passou a ser obrigatório (cerca de 25 mA). |
+| Um travamento do programa deixaria as saídas no último estado. | Liguei o watchdog do ATmega328p (2 s). Se o programa travar, a placa reinicia em estado seguro. |
 
-Na instalação real, a Luz 7 / Luz 8 se tornam o semáforo, o servo se torna o motor do portão industrial, o Botão B se torna o botão externo de emergência, e a buzina se torna a sirene — o mapeamento é direto, e é exatamente por isso que este protótipo foi útil.
+## Como o sistema funciona
 
-### Fases de operação
+### Estados
 
-O sistema passa por três fases sempre que um botão válido é apertado:
+| Estado | O que acontece |
+|---|---|
+| `PARADO` | Portão parado (aberto, fechado ou no meio do curso). Botões A e B liberados. |
+| `AVISANDO` | Buzina intermitente durante 3 s. O portão ainda não se move. |
+| `MOVENDO` | Portão em movimento, com a buzina intermitente, até o fim de curso confirmar a chegada. |
+| `BLOQUEADO` | Emergência ou falha. Motor parado, vermelho piscando. Só sai com rearme no botão A. |
 
-| Fase       | O que acontece                                                         |
-|------------|---------------------------------------------------------------------------|
-| `PARADO`   | Ocioso — botões ativos, buzina desligada, portão em 0° ou 180°            |
-| `AVISANDO` | Fase de aviso — buzina apita intermitentemente por 3 segundos, portão ainda parado |
-| `MOVENDO`  | Portão se movendo até o ângulo alvo, buzina continua apitando intermitentemente |
+### Comandos
 
-Assim que o portão chega ao destino, o sistema volta para `PARADO` e os botões voltam a funcionar.
+- **Botão A (operador, interno):** com o portão aberto, fecha. Em qualquer outra posição, abre. Também é o botão de rearme.
+- **Botão B (motorista, externo, cogumelo de pulso):** só pede o fechamento. Com o portão já fechado, não faz nada.
+- Durante o aviso e o movimento, os botões A e B não iniciam outro movimento. A parada de emergência e o corta-luz valem o tempo todo.
 
-### Hardware
+### Sinalização
 
-| Componente             | Observação                                            |
-|--------------------------|----------------------------------------------------------|
-| Arduino Uno              | —                                                          |
-| 2x Luz de status (LED)   | + resistores de ~220Ω                                      |
-| 2x Botão (push button)   | Sem necessidade de resistor externo (`INPUT_PULLUP`)       |
-| 1x Servo motor           | Representa o portão; precisa de alimentação externa de 5V  |
-| 1x Alto-falante passivo  | 100 Ω / 0,25 W, acionado com `tone()` em 2 kHz             |
+| Situação | Verde | Vermelho | Buzina |
+|---|:---:|:---:|:---:|
+| Parado com o fim de curso de aberto confirmado | aceso | apagado | muda |
+| Parado fechado ou no meio do curso | apagado | aceso | muda |
+| Aviso de 3 s e movimento (abrindo ou fechando) | apagado | aceso | intermitente |
+| Bloqueado (emergência ou falha) | apagado | piscando | muda |
 
-### Ligações
+### Paradas e falhas
 
-| Componente               | Pino Arduino | Observação                                                     |
-|----------------------------|:------------:|-------------------------------------------------------------------|
-| Luz 7 (doca livre)         | 7            | Catodo → resistor → GND                                          |
-| Luz 8 (doca ocupada)       | 8            | Catodo → resistor → GND                                          |
-| Botão A (alterna)          | 4            | Um terminal no pino, outro no GND                                 |
-| Botão B (só ocupa)         | 12           | Um terminal no pino, outro no GND                                 |
-| Servo (sinal)              | 3            | Fio de sinal (geralmente laranja/amarelo)                          |
-| Servo (alimentação)        | Fonte externa 5V | Fonte **externa** de 5V — GND ligado ao GND do Arduino         |
-| Alto-falante (passivo)     | 10           | Um terminal → pino 10 (de preferência com resistor de ~100Ω), outro → GND |
+- **Parada de emergência:** para o motor na hora e bloqueia. Para rearmar, destravo o botão de emergência e aperto o botão A. O portão continua parado até um novo comando.
+- **Corta-luz:** se o feixe for interrompido durante o aviso, cancelo o movimento. Se for interrompido durante o movimento, paro o portão onde ele estiver. Com o feixe interrompido, nenhum movimento começa. Quando o feixe volta, o portão só se move com um novo comando.
+- **Dois fins de curso acionados juntos:** é uma situação impossível, então trato como falha e bloqueio.
+- **Tempo máximo de curso:** se o fim de curso não confirmar a chegada em até 180 × `tempo` + 2000 ms (4,7 s com `tempo = 15`), trato como falha e bloqueio.
+- **Ao ligar:** leio os fins de curso. Se o portão não estiver em nenhuma ponta, ele fica parado com o vermelho aceso até eu apertar o botão A, que manda abrir.
 
-> ⚠️ **Alimentação do servo:** servos podem consumir mais corrente do que o pino 5V do Arduino fornece com segurança. Alimente o servo com uma fonte **externa** de 5V, com o GND dessa fonte ligado ao GND do Arduino.
+## Maquete: componentes
 
-### Velocidade do portão
+| Componente | Observação |
+|---|---|
+| Arduino Uno | ATmega328p |
+| 2 LEDs (verde e vermelho) | Com resistor de ~220 Ω cada |
+| Servo motor | Representa o portão. Alimentado por fonte **externa** de 5 V |
+| Alto-falante passivo 100 Ω / 0,25 W | Com resistor de 100 Ω em série (obrigatório) |
+| Botão A | Push button NA |
+| Botão B | Botão cogumelo de pulso NA (não é emergência) |
+| Parada de emergência | Botão de emergência com contato **NF** e trava |
+| Sensor corta-luz | Saída que liga o pino ao GND com o feixe **livre** |
+| 2 fins de curso | Mecânicos ou reed switch, contato **NA** |
 
-A velocidade do portão é definida no código pela variável `tempo`: o tempo, em milissegundos, que o servo espera entre cada grau de movimento.
+## Pinagem e ligações
 
-```cpp
-int tempo = 15;
-```
+Todas as entradas usam o pull-up interno do Arduino, então nenhuma precisa de resistor externo.
 
-- `tempo = 1` → movimento o mais rápido possível
-- `tempo = 100` → movimento o mais lento possível
+| Pino | Componente | Ligação | Leitura |
+|:---:|---|---|---|
+| 2 | Parada de emergência | Contato NF entre o pino e o GND | LOW = normal. HIGH = acionada **ou fio rompido** |
+| 3 | Servo (sinal) | Sinal no pino. Alimentação pela fonte externa de 5 V, com GND comum ao Arduino | — |
+| 4 | Botão A | Contato NA entre o pino e o GND | LOW = apertado |
+| 5 | Corta-luz | Saída do sensor entre o pino e o GND, conduzindo com o feixe livre | LOW = livre. HIGH = interrompido, sensor desligado **ou fio rompido** |
+| 6 | Fim de curso ABERTO (em cima) | Contato NA entre o pino e o GND | LOW = portão aberto |
+| 7 | LED verde | Anodo no pino, catodo no resistor, resistor no GND | — |
+| 8 | LED vermelho | Igual ao verde | — |
+| 9 | Fim de curso FECHADO (embaixo) | Contato NA entre o pino e o GND | LOW = portão fechado |
+| 10 | Alto-falante | Pino, resistor de 100 Ω, alto-falante, GND | — |
+| 12 | Botão B | Contato NA entre o pino e o GND | LOW = apertado |
 
-### Comportamento da buzina
+Escolhi essas ligações para que defeitos levem ao lado seguro:
 
-- `intervaloBeep` (padrão 300ms) controla a velocidade do apito (liga/desliga) — menor é mais rápido, maior é mais espaçado.
-- `tempoAviso` (padrão 3000ms) controla quanto tempo dura a fase de aviso antes do portão começar a se mover.
-- `frequenciaBuzina` (padrão 2000 Hz) define o tom do som. O alto-falante é passivo, então precisa de `tone()`/`noTone()`; um simples HIGH/LOW não produziria som contínuo.
-- A buzina apita tanto na fase de aviso quanto na fase de movimento, e desliga completamente assim que o portão fica parado.
+- **Emergência e corta-luz** usam contato que fica fechado na condição normal. Um fio rompido aparece como emergência ou como feixe interrompido, e o portão para.
+- **Fins de curso** usam contato NA. Um fio rompido faz o fim de curso parecer não acionado. Assim um defeito nunca faz o sistema acreditar que o portão está aberto e acender o verde. No pior caso, o tempo de curso se esgota e o sistema bloqueia.
 
-### Estrutura do código
+## Ajustes no código
 
-- `iniciarTroca()`: inicia uma troca de status — entra na fase `AVISANDO` e liga a buzina, sem mexer ainda nas luzes ou no portão.
-- `atualizarFaseOperacao()`: avança a máquina de fases (`AVISANDO` → `MOVENDO` → `PARADO`).
-- `ligarLed7()` / `ligarLed8()`: ajustam as luzes de status da doca e disparam o movimento do portão para o ângulo correspondente.
-- `iniciarMovimentoServo()`: define o ângulo de destino do portão sem travar o programa.
-- `moverServoGradualmente()`: move o servo um grau por vez, de forma não-bloqueante, respeitando o valor de `tempo`.
-- `atualizarBuzina()`: controla o apito intermitente durante as fases de aviso e movimento.
-- Debounce de 50ms aplicado individualmente a cada botão.
+| Constante | Padrão | Função |
+|---|---|---|
+| `tempo` | 15 ms | Tempo entre cada grau do servo (menor = mais rápido) |
+| `tempoAviso` | 3000 ms | Duração do aviso antes do movimento |
+| `margemCurso` | 2000 ms | Folga somada ao tempo normal de curso antes de considerar falha |
+| `intervaloBeep` | 300 ms | Ritmo do bipe |
+| `frequenciaBuzina` | 2000 Hz | Tom da buzina |
+| `intervaloPiscaBloqueio` | 250 ms | Pisca do vermelho no bloqueio |
+| `tempoDebounce` | 50 ms | Tempo de estabilidade dos botões |
 
-### Como usar
+## Como usar
 
-1. Monte o circuito conforme a tabela de ligações.
-2. Abra o arquivo `.ino` na IDE do Arduino.
-3. Selecione a placa **Arduino Uno** e a porta serial correta.
-4. Faça o upload do código.
-5. Aperte um botão — a buzina apitará por 3 segundos, depois a luz e o portão trocam, com a buzina continuando a apitar até o portão terminar de se mover.
-6. Para mudar a velocidade do portão, altere `tempo` no código e faça o upload de novo.
+1. Monto o circuito conforme a tabela de pinagem.
+2. Abro o `Projeto_Doca.ino` na IDE do Arduino. O `code.txt` é uma cópia do mesmo código em texto.
+3. Seleciono a placa **Arduino Uno** e a porta serial e faço o upload.
+4. Testo, nesta ordem, com o portão da maquete aberto: fechar com o botão A, abrir com o botão A, fechar com o botão B, interromper o corta-luz no meio do curso, acionar a emergência no meio do curso e rearmar.
 
-### Observações
+O código compila para o Arduino Uno (cerca de 5,8 kB de programa e 294 bytes de RAM). Ainda preciso testar na maquete montada.
 
-- Não está planejado, na escala do protótipo: mais de duas luzes/estados, contador de ciclos com display, ou um modo totalmente automático de alternância. Esses pontos são independentes dos requisitos do sistema de produção, que estão definidos no documento técnico referenciado acima.
+## Limitações da maquete
+
+- **Na instalação real, a emergência e o corta-luz não podem depender só de software.** Eles precisam cortar a alimentação do motor por hardware, por meio de uma interface de segurança (relé de segurança) com a categoria definida na apreciação de riscos (NR-12, 12.5.2 "a").
+- O servo de modelismo não informa a posição em que está. Se a placa ligar com o portão no meio do curso, o primeiro movimento leva o servo direto para a ponta na velocidade própria dele. No portão real, com motor e fins de curso, essa limitação não existe.
+- Depois de uma parada no meio do curso, o servo volta ao último ângulo que recebeu. Se alguém mover o portão da maquete com a mão, ele volta para esse ângulo no próximo movimento.
 
 ## Próximos passos
 
-- [ ] Revisar o `Proposta_Tecnica_Doca_NR12` e confirmar a via de implementação (microcontrolador ou CLP) para o sistema de produção.
-- [ ] Providenciar os componentes reais: semáforo de LED, portão de lona industrial enrolável + motor, botão externo tipo emergência, sirene, painel elétrico.
-- [ ] Remapear a lógica já validada no protótipo (máquina de fases, interbloqueio, tempo de aviso) para o controlador de produção escolhido.
-- [ ] Ter a instalação final revisada por um profissional habilitado em segurança do trabalho, para conformidade formal com a NR-12.
+- [ ] Montar na maquete a parada de emergência, o corta-luz e os dois fins de curso, e testar o código no hardware.
+- [ ] Revisar a `Proposta_Tecnica_Doca_NR12`: trocar o "botão de emergência" do motorista por botão de comando de pulso, incluir a parada de emergência, o corta-luz e os fins de curso, e atualizar a numeração dos itens da NR-12 (o texto atual usa 12.56–12.58 e 12.122–12.124; na redação da Portaria SEPRT nº 916/2019, os assuntos estão nas seções 12.6 e 12.12).
+- [ ] Definir a via de produção (microcontrolador ou CLP), o motor do portão e o circuito de força (contatores intertravados para subir e descer, proteção do motor, relé de segurança).
+- [ ] Submeter a instalação final à avaliação de profissional legalmente habilitado em segurança do trabalho.
 
+---
+
+# Truck Dock Safety & Control System
+
+I, Kleber, am developing this project for a truck loading dock. The system has a traffic light (red and green), an industrial roll-up canvas gate, a warning siren, an external command button for the driver, an emergency stop, a light-curtain sensor at the gate and limit switches that report the gate's position.
+
+This repository holds the Arduino Uno scale model I use to validate the operating logic, and the technical basis for the real industrial installation.
+
+## From prototype to production
+
+I deliberately started at small scale. In the model, two LEDs stand in for the traffic light, a servo for the gate and a small speaker for the siren. With cheap hardware I test the whole logic (warning before movement, interlocks, safety stops) before working with a real motor, contactors and mains voltage.
+
+The technical and safety justification for the real installation, including the NR-12 (Brazilian machinery safety regulation) basis and the microcontroller vs. PLC comparison, is in [`docs/Proposta_Tecnica_Doca_NR12.pdf`](docs/Proposta_Tecnica_Doca_NR12.pdf). That document still needs the revision listed under [Next steps](#next-steps).
+
+## Safety review in this version
+
+| Problem I found | What I did |
+|---|---|
+| The driver's button was described as an "emergency button" but was used to **start** the closing. NR-12 item 12.6.1.1 says emergency stop devices must not be used as start or actuation devices. | The driver's button is now a **momentary mushroom-head command button**. It must not look like an emergency stop (red mushroom on a yellow background). |
+| There was no emergency stop. | I added an emergency stop with an NC contact and latching head. It overrides every command (NR-12, 12.6.3 "d") and requires a manual reset (NR-12, 12.6.8). The reset does not move the gate. |
+| Nothing stopped the gate mid-travel. | I added a **light-curtain sensor** at the gate. When the beam is broken, the gate stops, both while closing and while opening, and does not restart by itself. |
+| The program assumed the gate position without measuring it. | I added **two limit switches**, gate open (top) and gate closed (bottom). They can be mechanical or magnetic (reed switch). |
+| Green turned on at the start of opening, with the gate still moving. | Green only turns on with the gate stopped and the open limit switch confirmed. |
+| The debounce did not filter the bounce when a button was released. | I replaced it with a debounce that only accepts a reading after it has been stable for 50 ms. |
+| The speaker could be wired without a resistor (about 50 mA, above the pin's 40 mA absolute maximum). | The 100 Ω series resistor is now mandatory (about 25 mA). |
+| A program hang would leave the outputs in their last state. | I enabled the ATmega328p watchdog (2 s). If the program hangs, the board resets into a safe state. |
+
+## How it works
+
+| State | What happens |
+|---|---|
+| `PARADO` (idle) | Gate stopped (open, closed or mid-travel). Buttons A and B are active. |
+| `AVISANDO` (warning) | Intermittent beep for 3 s. The gate does not move yet. |
+| `MOVENDO` (moving) | Gate moving with intermittent beep until the limit switch confirms arrival. |
+| `BLOQUEADO` (locked out) | Emergency stop or fault. Motor stopped, red light blinking. Leaves only through a reset on button A. |
+
+- **Button A (operator, inside):** closes the gate when it is open; opens it from any other position. It is also the reset button.
+- **Button B (driver, outside, momentary mushroom):** only requests closing. Does nothing if the gate is already closed.
+- **Green** only with the gate stopped and the open limit switch confirmed. **Red** steady in every other normal situation, including while opening. **Red blinking** when locked out.
+- **Light curtain:** a broken beam cancels the warning phase, stops the gate mid-travel and blocks any new movement. When the beam clears, the gate only moves on a new command.
+- **Faults:** both limit switches active at once, or no arrival confirmation within 180 × `tempo` + 2000 ms (4.7 s with `tempo = 15`), lock the system out.
+- **At power-up:** I read the limit switches. If the gate is at neither end, it stays stopped with red on until button A is pressed, which opens it.
+
+## Pinout
+
+All inputs use the Arduino's internal pull-up.
+
+| Pin | Component | Wiring | Reading |
+|:---:|---|---|---|
+| 2 | Emergency stop | NC contact between pin and GND | LOW = normal. HIGH = pressed **or broken wire** |
+| 3 | Servo signal | External 5 V supply, GND shared with the Arduino | — |
+| 4 | Button A | NO contact between pin and GND | LOW = pressed |
+| 5 | Light curtain | Sensor output between pin and GND, conducting while the beam is clear | LOW = clear. HIGH = broken beam, sensor unpowered **or broken wire** |
+| 6 | Limit switch OPEN (top) | NO contact between pin and GND | LOW = gate open |
+| 7 | Green LED | Anode to pin, cathode through ~220 Ω to GND | — |
+| 8 | Red LED | Same as green | — |
+| 9 | Limit switch CLOSED (bottom) | NO contact between pin and GND | LOW = gate closed |
+| 10 | Passive speaker 100 Ω / 0.25 W | Pin, 100 Ω resistor, speaker, GND | — |
+| 12 | Button B | NO contact between pin and GND | LOW = pressed |
+
+I chose this wiring so that faults fail to the safe side. A broken wire on the emergency stop or light curtain stops the gate. A broken wire on a limit switch makes it read as not reached, so the system never believes the gate is open by mistake. In the worst case the travel timeout locks it out.
+
+## Model limitations
+
+- **In the real installation, the emergency stop and the light curtain must not rely on software alone.** They must cut the motor power in hardware through a safety interface (safety relay) of the category defined by the risk assessment (NR-12, 12.5.2 "a").
+- A hobby servo does not report its position. If the board powers up with the gate mid-travel, the first movement sends the servo straight to the end at its own speed. A real motor with limit switches does not have this limitation.
+- The code compiles for the Arduino Uno (about 5.8 kB of flash and 294 bytes of RAM). I still need to test it on the assembled model.
+
+## Next steps
+
+- [ ] Mount the emergency stop, the light curtain and both limit switches on the model, and test the code on the hardware.
+- [ ] Revise `Proposta_Tecnica_Doca_NR12`: replace the driver's "emergency button" with a momentary command button, add the emergency stop, light curtain and limit switches, and update the NR-12 item numbers (the current text cites 12.56–12.58 and 12.122–12.124; under Portaria SEPRT nº 916/2019 these topics are in sections 12.6 and 12.12).
+- [ ] Choose the production path (microcontroller or PLC), the gate motor and the power circuit (interlocked up/down contactors, motor protection, safety relay).
+- [ ] Have the final installation assessed by a legally qualified occupational safety professional.
